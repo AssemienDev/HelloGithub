@@ -65,6 +65,9 @@ class App(ctk.CTk):
                                   command=self.clear_form)
         btn_clear.grid(row=5, column=1, padx=(10, 20), pady=10, sticky="ew")
 
+        btn_transfer = ctk.CTkButton(sidebar_frame, text="Effectuer un Transfert", command=self.open_transfer_window)
+        btn_transfer.grid(row=6, column=0, columnspan=2, padx=20, pady=10, sticky="ew")
+
     def _create_treeview_frame(self):
         """Crée le panneau de droite pour le tableau."""
         treeview_frame = ctk.CTkFrame(self, corner_radius=10)
@@ -114,6 +117,50 @@ class App(ctk.CTk):
     # =========================================================
 
     # --- Méthodes de l'interface (logique) ---
+    def open_transfer_window(self):
+        selected = self.tree.selection()
+        if not selected:
+            messagebox.showwarning("Aucune sélection", "Veuillez sélectionner le compte SOURCE pour le transfert.")
+            return
+
+        source_item = self.tree.item(selected[0])
+        source_id = source_item["values"][0]
+        source_name = source_item["values"][1]
+
+        # Création de la fenêtre de dialogue
+        dialog = ctk.CTkInputDialog(
+            text=f"Entrez l'ID du compte DESTINATION pour le transfert depuis '{source_name}':",
+            title="Transfert de Fonds"
+        )
+        destination_id_str = dialog.get_input()
+
+        if destination_id_str:
+            try:
+                destination_id = int(destination_id_str)
+
+                # Deuxième dialogue pour le montant
+                dialog_amount = ctk.CTkInputDialog(
+                    text=f"Entrez le MONTANT à transférer vers le compte ID {destination_id}:",
+                    title="Montant du Transfert"
+                )
+                amount_str = dialog_amount.get_input()
+
+                if amount_str:
+                    amount = float(amount_str)
+                    # Confirmation finale
+                    if messagebox.askyesno("Confirmation",
+                                           f"Confirmez-vous le transfert de {amount}Frfa de '{source_name}' vers le compte ID {destination_id} ?"):
+                        db.transfer_funds_db(source_id, destination_id, amount)
+                        messagebox.showinfo("Succès", "Le transfert a été effectué avec succès.")
+                        self.load_accounts()  # Rafraîchir la vue
+                    else:
+                        messagebox.showinfo("Annulé", "Le transfert a été annulé.")
+
+            except ValueError as ve:
+                messagebox.showerror("Erreur", f"Erreur de saisie : {ve}")
+            except Exception as e:
+                messagebox.showerror("Erreur de Transfert", f"Le transfert a échoué : {e}")
+
 
     def load_accounts(self):
         for row in self.tree.get_children():
